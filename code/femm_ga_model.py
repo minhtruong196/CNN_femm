@@ -24,7 +24,7 @@ from run_femm_to_test import DESIGN, POSITIONS, SOURCE, apply_topology, plot_top
 
 
 BASELINE_FILE = ROOT / 'data' / 'femm5_checks' / DESIGN / 'comparison.json'
-ARCHIVE = ROOT / 'Maxwell_archive' / 'OPT.aedt'
+OPT_INPUTS = ROOT / 'data' / 'femm5_opt.json'
 SMART_MESH = False
 MIN_ANGLE = 30
 SHARING_VIOLATIONS = (32, 33)
@@ -49,6 +49,13 @@ def load_baseline(path=BASELINE_FILE):
     if not all(math.isfinite(value) and value > 0 for value in asdict(baseline).values()):
         raise ValueError(f'Invalid FEMM OPT baseline: {path}')
     return baseline
+
+
+def load_opt_inputs(path=OPT_INPUTS):
+    data = json.loads(path.read_text(encoding='utf-8'))
+    if (data['version'], data['design'], data['dxf']) != (1, DESIGN, SOURCE.name):
+        raise ValueError(f'Input data does not match the validated OPT design: {path}')
+    return data
 
 
 def material_region_counts(domain, air):
@@ -80,18 +87,22 @@ class FemmGA:
     def __init__(self, config, baseline):
         self.config = config
         self.baseline = baseline
-        drawing, self.labels, self.materials, self.variables, self.conditions, _ = case_inputs(SOURCE, DESIGN)
+        inputs = load_opt_inputs()
+        parameters = (inputs['geometry'], inputs['windings'], inputs['materials'], inputs['operating_conditions'])
+        drawing, self.labels, self.materials, self.variables, self.conditions, _ = case_inputs(
+            SOURCE, DESIGN, parameters=parameters)
         faces = section_faces(drawing[1])
         self.original_steel = (faces[1][0], faces[42][1])
-        self.nets = (NGNet(Tooth.read_outer(ARCHIVE), OUTER_CENTERS),
-                     NGNet(Tooth.read_inner(ARCHIVE), INNER_CENTERS))
+        teeth = inputs['tooth_heads']
+        self.nets = (NGNet(Tooth(**teeth['outer']), OUTER_CENTERS),
+                     NGNet(Tooth(**teeth['inner']), INNER_CENTERS))
         self.times = np.arange(POSITIONS) / (POSITIONS * self.conditions['frequency_hz'])
         self.visible = None
         self.deferred_cleanup = SimpleQueue()
 
     def specification(self):
         executable = femm_executable()
-        files = (SOURCE, ARCHIVE, executable, executable.with_name('femm_gui.exe'),
+        files = (SOURCE, OPT_INPUTS, executable, executable.with_name('femm_gui.exe'),
                  *[Path(__file__).with_name(name) for name in (
                      'ngnet.py', 'run_femm_to_test.py', 'run_femm_dxf_check.py', 'femm_model.py',
                      'femm_ga_model.py', 'ga_optimizer.py')])

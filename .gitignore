@@ -7,6 +7,7 @@
 !/data/femm_dxf_test/
 !/data/femm5_checks/
 !/data/femm5_ngnet/
+!/data/femm5_opt.json
 
 # Model, CAD, material and solver output files anywhere in the workspace
 *.aedt
@@ -27,7 +28,8 @@
 *.poly
 *.log
 
-# Small, inspectable FEMM models accompanying the recorded results
+# Validated GA geometry and FEMM models accompanying the recorded results
+!/data/opt.dxf
 !/data/femm_dxf_test/**/VM_6_*.fem
 !/data/femm5_checks/**/*.fem
 !/data/femm5_ngnet/best_candidate.fem

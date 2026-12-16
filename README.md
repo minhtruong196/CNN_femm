@@ -44,15 +44,17 @@ FEMM mặc định ở C:/femm-qt/bin/femm_headless.exe. Biến môi trường F
 
 Môi trường đã dùng gồm Python 3.13.7, NumPy 2.4.2, SciPy 1.17.0, Shapely 2.1.2 và Matplotlib 3.10.8. requirements.txt khai báo phiên bản tối thiểu theo API mà mã sử dụng.
 
-| Đầu vào cục bộ | Vai trò |
+| Đầu vào | Vai trò |
 | --- | --- |
-| data/opt.dxf, data/opt1.dxf, data/opt2.dxf | Hình gốc của VM_6_28, VM_6_29, VM_6_30 |
-| Maxwell_archive/OPT.aedt | Đọc hình học, vận hành, cuộn dây và B–H, không khởi động Ansys |
+| [data/opt.dxf](data/opt.dxf) | Hình học gốc VM_6_28 cho GA V1 |
+| [data/femm5_opt.json](data/femm5_opt.json) | Thông số OPT cho GA V1, gồm kích thước, vật liệu và đường B–H, gán pha và số vòng dây, điều kiện vận hành và hai miền chóp răng |
 | [data/femm5_checks/VM_6_28/comparison.json](data/femm5_checks/VM_6_28/comparison.json) | Kết quả OPT FEMM 5 Smart Mesh Off dùng làm mốc torque, PF và điện trở pha cho GA V1 |
+| `data/opt1.dxf`, `data/opt2.dxf` | Hình gốc VM_6_29 và VM_6_30 cho các script đối chiếu |
+| `Maxwell_archive/OPT.aedt` | Nguồn thông số cho batch kiểm tra 20 mẫu và các script đối chiếu cũ |
 | data/femm_dxf_test | Waveform Ansys/FEMM 4.2 và mốc OPT cho các script kiểm tra cũ |
 | Maxwell_archive/OPT.aedtresults | Nguồn dự phòng nếu thiếu waveform Ansys đã xuất |
 
-Mã NGNet dùng chung nằm ở code/ngnet.py. Mọi import Python của phần FEMM nằm trong code hoặc thư viện đã cài. AEDT vẫn là dữ liệu đầu vào cục bộ bắt buộc. Khi clone Git sang máy khác cần khôi phục các dữ liệu trên vào đúng đường dẫn.
+Runner GA V1 chỉ đọc DXF và hai tệp JSON trong `data`. Các giá trị trong `femm5_opt.json` được xuất từ thiết kế OPT đã dùng để kiểm chứng pipeline. Khi đổi từ bản GA đọc AEDT sang bản đọc JSON, dùng thư mục kết quả mới vì checkpoint kiểm tra chữ ký tệp đầu vào.
 
 ## GA V1 và kết quả
 
@@ -102,4 +104,4 @@ Sai số torque trung bình và PF đều dưới 5% trong ba ca đối chiếu.
 
 ## Phạm vi đưa lên Git
 
-Git lưu mã, tài liệu và các bộ kết quả kiểm tra đã chọn trong `data`. Model Ansys, DXF nguồn và kết quả GA V1 là dữ liệu cục bộ. Trên máy khác, chép `data/opt.dxf` và `Maxwell_archive/OPT.aedt` vào đúng vị trí, rồi dùng bản FEMM 5 có cả `femm_headless.exe`, `femm_gui.exe` và binding `pyfemm/femm.py`.
+Git lưu đủ DXF và JSON đầu vào cho GA V1. Trên máy khác, clone hoặc pull repo, cài thư viện Python và dùng bản FEMM 5 có cả `femm_headless.exe`, `femm_gui.exe` và binding `pyfemm/femm.py`.

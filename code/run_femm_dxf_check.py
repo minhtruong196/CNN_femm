@@ -254,10 +254,12 @@ def compare_results(suffix='', smart_mesh=False, output=OUTPUT, maxwell=None):
     return summary
 
 
-def case_inputs(dxf, design):
+def case_inputs(dxf, design, *, parameters=None):
     drawing = read_dxf(dxf)
     faces = section_faces(drawing[1])
-    variables, windings, materials, conditions = model_parameters(maxwell_file('OPT.aedt').decode('latin-1'), design)
+    if parameters is None:
+        parameters = model_parameters(maxwell_file('OPT.aedt').decode('latin-1'), design)
+    variables, windings, materials, conditions = parameters
     if abs(faces[0][0].bounds[2] * 2 - float(variables['Dshaft'][:-2])) > 0.01:
         raise ValueError(f'{dxf.name} does not match the shaft of {design}')
     labels, areas = material_labels(faces, windings)
