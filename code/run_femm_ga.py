@@ -13,11 +13,13 @@ import sqlite3
 import tempfile
 
 import numpy as np
+from shapely.errors import GEOSException
 
 from femm_ga_model import FemmGA, load_baseline
 from femm_model import ROOT
 from ga_checkpoint import Checkpoint, atomic_output, write_json
 from ga_optimizer import DESIGN_VARIABLES, GAConfig, initial_population, next_population, selection_score
+from run_femm_to_test import apply_topology, plot_topology
 
 
 DEFAULT_WORKERS = 5
@@ -94,6 +96,21 @@ def summarize(generation, rows, evaluations):
                 best_eligible_fitness=max(eligible, default=None))
 
 
+def export_progress(simulation, rows, path):
+    best = max((row for row in rows if row['status'] == 'ok'), key=selection_score, default=None)
+    if best is None:
+        return
+
+    air = simulation.air_domains(np.asarray(best['weights']))
+    _, rendered = apply_topology(simulation.template, simulation.regions, *air, simulation.original_steel)
+    torque_status = 'Meets OPT torque' if best['meets_torque_baseline'] else 'Below OPT torque'
+    details = [f"Generation {best['generation']}  |  Fitness {best['fitness']:.6f}", torque_status]
+    if best['torque_ripple_pct'] is None:
+        best = dict(best, torque_ripple_pct=math.nan)
+    with atomic_output(path, binary=True) as stream:
+        plot_topology(simulation.template, rendered, best, stream, details)
+
+
 def optimize(checkpoint, simulation, output, workers):
     config = simulation.config
     rng = np.random.default_rng(config.seed)
@@ -106,11 +123,12 @@ def optimize(checkpoint, simulation, output, workers):
     generation, state, summary = latest
     rng.bit_generator.state = json.loads(state)
     geometry_ready = False
+    progress_path = output / 'progress.png'
     try:
         while True:
             if summary is None:
                 print(f'Generation {generation}/{config.generations}', flush=True)
-                if checkpoint.pending(generation) and not geometry_ready:
+                if not geometry_ready:
                     simulation.prepare_geometry()
                     simulation.open_visible_worker()
                     geometry_ready = True
@@ -119,6 +137,10 @@ def optimize(checkpoint, simulation, output, workers):
                 summary = summarize(generation, rows, checkpoint.evaluation_count(generation))
                 checkpoint.finish_generation(generation, summary)
                 checkpoint.export(output)
+                try:
+                    export_progress(simulation, rows, progress_path)
+                except (OSError, ValueError, RuntimeError, GEOSException) as error:
+                    print(f'Progress PNG could not be updated for generation {generation}. {error}', flush=True)
                 print(f"  {summary['solved']}/{len(rows)} solved | Best F={summary['best_fitness']} | "
                       f"{summary['meets_torque_baseline']} meet OPT torque.", flush=True)
             if generation == config.generations:
@@ -133,6 +155,10 @@ def optimize(checkpoint, simulation, output, workers):
 
     selected = max((row for row in checkpoint.rows() if row['meets_torque_baseline']),
                    key=selection_score, default=None)
+    try:
+        progress_path.unlink(missing_ok=True)
+    except OSError as error:
+        print(f'Progress PNG could not be removed. {error}', flush=True)
     if selected is None:
         message = 'No evaluated candidate reached the OPT average torque.'
         write_json(output / 'summary.json', dict(status='no_eligible_candidate', message=message,

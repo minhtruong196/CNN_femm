@@ -64,6 +64,7 @@ Mỗi cá thể được chấm `F = 0.5 × (T/T_OPT) + 0.5 × (PF/PF_OPT) − �
 
 - `checkpoint.sqlite3` lưu quần thể, trạng thái bộ sinh số ngẫu nhiên và kết quả sau từng ca. Mở lại cùng entry point và cùng thư mục để chạy tiếp các ca chưa lưu. Có thể đổi số worker khi tiếp tục. Nếu đổi cấu hình GA hoặc đầu vào FEMM, dùng thư mục kết quả mới.
 - `results.csv`, `weights.json` và `convergence.csv` được cập nhật sau mỗi thế hệ và khi dừng bằng Ctrl+C. `waveforms.csv` được xuất khi kết thúc hoặc dừng bằng Ctrl+C. Cột `evaluation` liên kết từng cá thể với waveform của lượt FEMM tương ứng.
+- `progress.png` hiển thị topology có fitness cao nhất của thế hệ vừa hoàn thành, cùng trạng thái so với mốc torque OPT. Runner ghi đè ảnh sau mỗi thế hệ có kết quả giải hợp lệ và dọn ảnh khi hoàn tất. Nếu dừng giữa chừng, ảnh gần nhất vẫn xem được.
 - `best_candidate.png` và `best_candidate.fem` chỉ được xuất cho cá thể cuối cùng đạt mốc. PNG ghi torque trung bình, PF, torque ripple, fitness và số vùng khí/thép theo từng stator. Số vùng được tính theo thành phần polygon của mỗi miền chóp răng độc lập trước khi lặp sáu lần. FEM ở vị trí rotor đầu 6,42°. Các model trung gian và nghiệm solver nằm trong thư mục tạm của từng ca.
 - Nếu Windows còn khóa thư mục tạm, runner thử xóa lại và ghi cảnh báo riêng khi phải hoãn dọn dẹp. Kết quả FEMM hợp lệ vẫn được lưu. Các thư mục bị hoãn được thử dọn lại sau khi đóng worker hiển thị.
 
