@@ -158,9 +158,7 @@ Ca CAD/FEA lỗi được ghi status failed, các chỉ số để trống và b
 
 Khi triển khai GA trên FEMM Vernier, mọi thay đổi gene thực tế cần vô hiệu hóa kết quả đánh giá của cá thể con. Cần dùng trạng thái chưa đánh giá riêng, chẳng hạn fitness = None, vì 0 cũng có thể là kết quả hợp lệ. Chỉ tái sử dụng đánh giá khi thiết kế và điều kiện FEA khớp dữ liệu đã tính. Bản CNN ở Release V1 được giữ nguyên để truy vết. Runner 20 mẫu hiện đánh giá trực tiếp từng bộ trọng số nên không đi qua nhánh GA lỗi này.
 
-Bản sửa CNN đã được push trên nhánh fix/cnn-ga-fitness-invalidation, commit 330c2ef. Individual khởi tạo fitness = None, bộ lọc đánh giá kiểm tra is None, và mutate xóa fitness cùng best_adv khi trọng số thực tế thay đổi sau clipping. Cá thể giữ nguyên trọng số tiếp tục dùng kết quả hợp lệ cũ. Kiểm tra hồi quy đã xác nhận trường hợp bỏ crossover rồi mutation được đánh giá lại, fitness hợp lệ bằng 0 không bị đánh giá lại, và mutation không sửa cha mẹ. Thư mục CNN_femm-main cục bộ đã cập nhật bản sửa này.
-
-[Xem bản sửa GA CNN](https://github.com/minhtruong196/CNN_femm/commit/330c2efa110a4e37952b238ffb31e65e1d7ef4f2)
+V1 được giữ nguyên. Phép kiểm tra đã tái hiện lỗi fitness kế thừa trong mã CNN gốc. Cách vô hiệu hóa fitness bằng None nêu trên là yêu cầu cho GA FEMM Vernier sắp triển khai. Bản thử sửa GA CNN đã được hủy và file CNN cục bộ được khôi phục đúng nội dung Release V1.
 
 ThreadPoolExecutor giới hạn 10 case đồng thời. Mỗi case tạo một thư mục tạm, 32 model vị trí và một tiến trình FEMM headless chạy lần lượt các model đó. Runner đối chiếu ba OPT chạy lần lượt từng design, mỗi design dùng bốn worker vị trí.
 
