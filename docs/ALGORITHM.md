@@ -1,6 +1,6 @@
 ﻿# Thuật toán NGNet và pipeline FEMM 5
 
-Tài liệu mô tả mã đang chạy tại ngày 16/12/2026 và ghi riêng các lựa chọn dành cho GA sắp tới. Đối tượng đọc là người rà soát phương pháp và cùng phát triển tối ưu topology hai stator Vernier.
+Tài liệu ghi lại batch kiểm tra FEMM 5 và các quyết định dẫn đến GA V1. Cách chạy GA, công thức fitness và checkpoint hiện tại được mô tả trong [README](../README.md#ga-v1-và-kết-quả).
 
 ## 1. Bài toán và phạm vi hiện tại
 

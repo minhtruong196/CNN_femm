@@ -82,12 +82,10 @@ def femm_executable():
     return Path(os.getenv('FEMM5_EXE', r'C:\femm-qt\bin\femm_headless.exe'))
 
 
-class FemmPreview:
-    """Show snapshots in one GUI without opening the workers' files."""
+class FemmGui:
+    """Own one visible FEMM 5 process and its Python binding session."""
 
-    def __init__(self, output):
-        self.path = output / 'preview.fem'
-        self.loaded = False
+    def __init__(self):
         executable = femm_executable().with_name('femm_gui.exe')
         binding = executable.parent.parent / 'pyfemm' / 'femm.py'
         spec = spec_from_file_location('vernier_femm5_preview', binding)
@@ -96,11 +94,11 @@ class FemmPreview:
         with socket.socket() as port_socket:
             port_socket.bind(('127.0.0.1', 0))
             port = port_socket.getsockname()[1]
-        process = subprocess.Popen([str(executable), '--port', str(port)],
-                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self.process = subprocess.Popen([str(executable), '--port', str(port)],
+                                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         for _ in range(40):
-            if process.poll() is not None:
-                break
+            if self.process.poll() is not None:
+                raise RuntimeError('FEMM 5 GUI exited during startup')
             try:
                 self.session = module.FemmSession(port=port, launch=False)
                 self.session._sock.settimeout(3)
@@ -108,10 +106,24 @@ class FemmPreview:
             except RuntimeError:
                 time.sleep(0.1)
         else:
-            process.terminate()
-            raise RuntimeError('FEMM 5 preview did not connect')
-        if process.poll() is not None:
-            raise RuntimeError('FEMM 5 preview exited during startup')
+            self.process.terminate()
+            self.process.wait()
+            raise RuntimeError('FEMM 5 GUI did not connect')
+
+    def close(self):
+        self.session._sock.close()
+        if self.process.poll() is None:
+            self.process.terminate()
+        self.process.wait()
+
+
+class FemmPreview(FemmGui):
+    """Show snapshots in one GUI without opening the workers' files."""
+
+    def __init__(self, output):
+        super().__init__()
+        self.path = output / 'preview.fem'
+        self.loaded = False
 
     def show(self, snapshot):
         if self.loaded:
@@ -154,14 +166,42 @@ def solve_models(directory, models, times):
         '    mi_close()\n'
     )
     output = run_script(directory, 'solve', body, max(120, 45 * len(models)))
-    keys = ('index', 'torque_nm', 'ia', 'ib', 'ic', 'lambda_a', 'lambda_b', 'lambda_c',
-            'mesh_elements', 'time_s')
     values = [json.loads(line.removeprefix('POSITION ')) for line in output.splitlines()
               if line.startswith('POSITION ')]
     if len(values) != len(models):
         raise RuntimeError(f'FEMM completed {len(values)}/{len(models)} positions. {output[-1000:]}')
+    return waveform_rows(values, times)
+
+
+def waveform_rows(values, times):
+    keys = ('index', 'torque_nm', 'ia', 'ib', 'ic', 'lambda_a', 'lambda_b', 'lambda_c',
+            'mesh_elements', 'time_s')
     return [dict(zip(keys, (*row, float(time)), strict=True))
             for row, time in zip(values, times, strict=True)]
+
+
+def solve_models_visible(gui, models, times):
+    """Run the same per-position analysis and integrals in the visible worker."""
+    session = gui.session
+    session._sock.settimeout(120)
+    values = []
+    for index, path in enumerate(models):
+        try:
+            session.opendocument(path.as_posix())
+            session.mi_zoomnatural()
+            session.mi_analyze()
+            session.mi_loadsolution()
+            session.mo_groupselectblock(1)
+            torque = session.mo_blockintegral(22)
+            ia, _, la = session.mo_getcircuitproperties('Phase_A')
+            ib, _, lb = session.mo_getcircuitproperties('Phase_B')
+            ic, _, lc = session.mo_getcircuitproperties('Phase_C')
+            values.append((index, torque, ia, ib, ic, la, lb, lc, session.mo_numelements()))
+            session.mo_close()
+            session.mi_close()
+        except Exception as error:
+            raise RuntimeError(f'Visible FEMM failed at position {index + 1}: {error}') from error
+    return waveform_rows(values, times)
 
 
 def solve_cycle(directory, models, times):

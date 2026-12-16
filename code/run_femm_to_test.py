@@ -223,7 +223,7 @@ def apply_topology(template, regions, outer_air, inner_air, original_steel):
     return model, rendered
 
 
-def plot_topology(template, rendered, row, destination):
+def plot_topology(template, rendered, row, destination, details=()):
     from matplotlib.backends.backend_agg import FigureCanvasAgg
     from matplotlib.collections import LineCollection
     from matplotlib.figure import Figure
@@ -250,9 +250,9 @@ def plot_topology(template, rendered, row, destination):
                    f"  |  Ripple {row['torque_ripple_pct']:.2f}%")
     else:
         caption = 'Evaluation failed'
-    ax.set(xlim=(-81, 81), ylim=(-81, 81), aspect='equal', xlabel='x (mm)', ylabel='y (mm)',
-           title=f"NGNet candidate {row['candidate']:02}\n{caption}")
-    fig.savefig(destination, dpi=150)
+    title = '\n'.join((f"NGNet candidate {row['candidate']:02}", caption, *details))
+    ax.set(xlim=(-81, 81), ylim=(-81, 81), aspect='equal', xlabel='x (mm)', ylabel='y (mm)', title=title)
+    fig.savefig(destination, dpi=150, format='png')
 
 
 def run():

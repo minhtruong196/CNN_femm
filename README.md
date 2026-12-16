@@ -2,7 +2,7 @@
 
 Mô phỏng và thử nghiệm topology hai stator của động cơ Vernier bằng FEMM 5 và NGNet. Mẫu làm việc là OPT, design VM_6_28. Miền tối ưu nằm trong chóp răng của hai stator.
 
-Bản hiện tại đánh giá 20 bộ trọng số ngẫu nhiên để kiểm tra pipeline. GA 60 cá thể × 40 thế hệ là cấu hình đã thống nhất cho bước tiếp theo. Runner GA trên FEMM, cache và checkpoint thế hệ cần được triển khai trước khi chạy tối ưu đầy đủ.
+Bản GA + NGNet V1 dùng trực tiếp pipeline FEMM 5 của batch kiểm tra 20 mẫu. Cấu hình mặc định gồm 60 cá thể, 40 thế hệ và 56 trọng số NGNet, với 32 trọng số cho stator ngoài và 24 cho stator trong.
 
 [Chi tiết thuật toán và các điểm cần chuyên gia rà soát](docs/ALGORITHM.md)
 
@@ -14,27 +14,33 @@ Bản hiện tại đánh giá 20 bộ trọng số ngẫu nhiên để kiểm t
 
 | Script | Công việc | Thư mục kết quả |
 | --- | --- | --- |
+| [run_femm_ga.py](code/run_femm_ga.py) | Tối ưu GA + NGNet V1 trên OPT, 32 vị trí rotor/cá thể | data/femm5_ga_v1 |
 | [run_femm_to_test.py](code/run_femm_to_test.py) | 20 mẫu NGNet, 32 vị trí rotor/mẫu, tối đa 10 worker | data/femm5_ngnet |
 | [run_femm_opt_checks.py](code/run_femm_opt_checks.py) | Ba OPT với Smart Mesh bật, so với Ansys và FEMM 4.2 đã lưu | data/femm5_checks/smart_on |
 | [run_femm_dxf_check.py](code/run_femm_dxf_check.py) | Riêng opt1.dxf, Smart Mesh tắt, Min Angle 28° | data/femm5_checks/VM_6_29 |
 | [femm_model.py](code/femm_model.py) | Đọc thông số, nhập model, quay rotor, gọi solver và mở preview | |
 | [ngnet.py](code/ngnet.py) | Miền chóp răng và trường Gaussian chuẩn hóa | |
 
-Runner NGNet mở một cửa sổ FEMM hiển thị OPT lúc đầu và mẫu vừa hoàn thành sau đó. Worker solve chạy ở nền. Đóng cửa sổ xem vẫn cho phép batch tiếp tục. Cửa sổ cập nhật sau mỗi case gồm 32 vị trí.
+Để chạy GA, mở `code/run_femm_ga.py` và bấm **Run Python File**. Nhập số worker FEMM đồng thời trong terminal. Enter, dữ liệu không hợp lệ hoặc số nhỏ hơn 1 dùng mặc định 5. Số worker tối đa bằng kích thước quần thể. Một worker trực tiếp giải qua cửa sổ FEMM để theo dõi. Các worker còn lại dùng FEMM headless.
+
+Batch kiểm tra 20 mẫu có một cửa sổ preview cập nhật sau mỗi ca hoàn thành.
 
 Các tùy chọn có thể dùng trong cấu hình Run của VS Code.
 
 | Tùy chọn | Runner | Tác dụng |
 | --- | --- | --- |
-| --workers N | NGNet | Số case song song, mặc định 10 |
-| --headless | NGNet | Chạy toàn bộ ở nền |
-| --export-models-only | NGNet | Xuất 20 model từ weights.json, không solve |
+| `--workers N` | GA V1 | Nhập sẵn số worker, bỏ qua lời nhắc |
+| `--penalty LAMBDA` | GA V1 | Hệ số phạt thiếu torque, mặc định 2,0. Có thể đặt trong `GAConfig` tại `code/ga_optimizer.py` |
+| `--output PATH` | GA V1 | Thư mục kết quả và checkpoint. Chọn thư mục mới để bắt đầu lượt chạy độc lập |
+| --workers N | Batch 20 mẫu | Số case song song, mặc định 10 |
+| --headless | Batch 20 mẫu | Chạy toàn bộ ở nền |
+| --export-models-only | Batch 20 mẫu | Xuất 20 model từ weights.json, không solve |
 | --smart-off | Ba OPT | Chạy Smart Mesh tắt và lưu ở data/femm5_checks |
 | --compare-only | Riêng opt1 | Đối chiếu từ waveform đã có |
 
 ## Môi trường và dữ liệu đầu vào
 
-FEMM mặc định ở C:/femm-qt/bin/femm_headless.exe. Biến môi trường FEMM5_EXE cho phép đổi đường dẫn. Preview dùng femm_gui.exe cùng thư mục và binding pyfemm/femm.py đi kèm bản cài.
+FEMM mặc định ở C:/femm-qt/bin/femm_headless.exe. Biến môi trường FEMM5_EXE cho phép đổi đường dẫn. Worker hiển thị và preview dùng femm_gui.exe cùng thư mục và binding pyfemm/femm.py đi kèm bản cài.
 
 Môi trường đã dùng gồm Python 3.13.7, NumPy 2.4.2, SciPy 1.17.0, Shapely 2.1.2 và Matplotlib 3.10.8. requirements.txt khai báo phiên bản tối thiểu theo API mà mã sử dụng.
 
@@ -42,16 +48,28 @@ Môi trường đã dùng gồm Python 3.13.7, NumPy 2.4.2, SciPy 1.17.0, Shapel
 | --- | --- |
 | data/opt.dxf, data/opt1.dxf, data/opt2.dxf | Hình gốc của VM_6_28, VM_6_29, VM_6_30 |
 | Maxwell_archive/OPT.aedt | Đọc hình học, vận hành, cuộn dây và B–H, không khởi động Ansys |
-| data/femm_dxf_test | Waveform Ansys/FEMM 4.2, điện trở và mốc OPT cho so sánh và fitness |
+| [data/femm5_checks/VM_6_28/comparison.json](data/femm5_checks/VM_6_28/comparison.json) | Kết quả OPT FEMM 5 Smart Mesh Off dùng làm mốc torque, PF và điện trở pha cho GA V1 |
+| data/femm_dxf_test | Waveform Ansys/FEMM 4.2 và mốc OPT cho các script kiểm tra cũ |
 | Maxwell_archive/OPT.aedtresults | Nguồn dự phòng nếu thiếu waveform Ansys đã xuất |
 
 Mã NGNet dùng chung nằm ở code/ngnet.py. Mọi import Python của phần FEMM nằm trong code hoặc thư viện đã cài. AEDT vẫn là dữ liệu đầu vào cục bộ bắt buộc. Khi clone Git sang máy khác cần khôi phục các dữ liệu trên vào đúng đường dẫn.
 
-## Kết quả và cách lưu
+## GA V1 và kết quả
+
+Khởi tạo từng trọng số theo phân bố đều trên [−1, 1], với seed mặc định 628. GA dùng tournament 3, BLX-α với α = 0,5 và xác suất crossover 0,9, đột biến Gaussian với σ = 0,2 và xác suất 1/56 mỗi gene, và giữ 2 cá thể tốt nhất. Các trọng số sau crossover và mutation được giới hạn trong [−1, 1]. Chỉ vector trọng số cuối trùng khớp hoàn toàn mới có thể dùng lại kết quả FEMM thành công. Ca CAD/FEA lỗi được ghi lại và xếp sau mọi ca giải thành công.
+
+Mỗi cá thể được chấm `F = 0.5 × (T/T_OPT) + 0.5 × (PF/PF_OPT) − λ × max(0, 1 − T/T_OPT)`. Runner đọc trực tiếp T_OPT = 11.314869182501095 N·m và PF_OPT = 0.5024159450575567 từ JSON. Các cá thể có torque dưới mốc vẫn tham gia chọn lọc theo fitness đã phạt. Sau thế hệ cuối, runner tìm trong toàn bộ lịch sử cá thể có fitness cao nhất trong số những cá thể có T ≥ T_OPT. Nếu không có cá thể đạt mốc, terminal và `summary.json` ghi rõ kết quả.
+
+- `checkpoint.sqlite3` lưu quần thể, trạng thái bộ sinh số ngẫu nhiên và kết quả sau từng ca. Mở lại cùng entry point và cùng thư mục để chạy tiếp các ca chưa lưu. Có thể đổi số worker khi tiếp tục. Nếu đổi cấu hình GA hoặc đầu vào FEMM, dùng thư mục kết quả mới.
+- `results.csv`, `weights.json` và `convergence.csv` được cập nhật sau mỗi thế hệ và khi dừng bằng Ctrl+C. `waveforms.csv` được xuất khi kết thúc hoặc dừng bằng Ctrl+C. Cột `evaluation` liên kết từng cá thể với waveform của lượt FEMM tương ứng.
+- `best_candidate.png` và `best_candidate.fem` chỉ được xuất cho cá thể cuối cùng đạt mốc. PNG ghi torque trung bình, PF, torque ripple, fitness và số vùng khí/thép theo từng stator. Số vùng được tính theo thành phần polygon của mỗi miền chóp răng độc lập trước khi lặp sáu lần. FEM ở vị trí rotor đầu 6,42°. Các model trung gian và nghiệm solver nằm trong thư mục tạm của từng ca.
+- Nếu Windows còn khóa thư mục tạm, runner thử xóa lại và ghi cảnh báo riêng khi phải hoãn dọn dẹp. Kết quả FEMM hợp lệ vẫn được lưu. Các thư mục bị hoãn được thử dọn lại sau khi đóng worker hiển thị.
+
+## Kết quả batch kiểm tra
 
 Batch test lưu weights.json, results.csv, waveforms.csv, một PNG/mẫu, best_candidate.fem và 20 model trong models/candidate_01.fem đến candidate_20.fem. Các model kiểm tra ở góc rotor đầu 6,42°. preview.fem phục vụ cửa sổ theo dõi.
 
-Mỗi case dùng thư mục tạm riêng cho 32 vị trí rotor. Thư mục tạm được dọn sau khi case kết thúc. Bấm Run lần nữa dùng cùng seed và ghi lại cùng thư mục kết quả. Batch test hiện chưa có resume. Lần tối ưu đầy đủ sau này sẽ giữ model tốt nhất cùng kết quả, PNG và checkpoint đã thống nhất.
+Mỗi case dùng thư mục tạm riêng cho 32 vị trí rotor. Thư mục tạm được dọn sau khi case kết thúc. Bấm Run lần nữa dùng cùng seed và ghi lại cùng thư mục kết quả.
 
 Lần chạy 20 case sau sửa vật liệu ghi đủ 640 điểm solve, mất khoảng 7 phút 37 giây trên máy hiện tại. Một lượt solve mẫu 01 chạy riêng mất 1,95 giây. Thời gian batch gồm chuẩn bị hình học, gán vật liệu, xử lý song song và xuất kết quả.
 
@@ -84,8 +102,4 @@ Sai số torque trung bình và PF đều dưới 5% trong ba ca đối chiếu.
 
 ## Phạm vi đưa lên Git
 
-Bộ mã dự kiến gồm code/*.py, README.md, docs/ALGORITHM.md, requirements.txt và .gitignore.
-
-.gitignore loại toàn bộ data, Maxwell_archive, CNN_femm-main, model Ansys, DXF, file vật liệu, nghiệm FEMM, log, cache và cấu hình máy cá nhân. Các dữ liệu này tiếp tục dùng tại máy. Tài liệu thuật toán và bảng tóm tắt trên giúp người rà soát hiểu mã khi đọc trên Git.
-
-Thư mục làm việc hiện chưa được khởi tạo Git. Chưa tạo commit hoặc push. Tiêu đề commit sẽ do chủ dự án chọn trước khi commit.
+Git lưu mã, tài liệu và các bộ kết quả kiểm tra đã chọn trong `data`. Model Ansys, DXF nguồn và kết quả GA V1 là dữ liệu cục bộ. Trên máy khác, chép `data/opt.dxf` và `Maxwell_archive/OPT.aedt` vào đúng vị trí, rồi dùng bản FEMM 5 có cả `femm_headless.exe`, `femm_gui.exe` và binding `pyfemm/femm.py`.
