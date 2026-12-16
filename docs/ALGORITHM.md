@@ -152,6 +152,16 @@ Ca CAD/FEA lỗi được ghi status failed, các chỉ số để trống và b
 
 ## 8. Chạy song song, file và tái lập
 
+### Lỗi fitness kế thừa trong GA CNN cũ
+
+Đã tái hiện lỗi trong CNN_femm-main/ga_optimizer.py bằng cách ép bỏ crossover và ép mutation. Individual.copy giữ cả weights, fitness và best_adv. Nhánh không crossover sao chép cá thể cha mẹ. mutate tiếp tục sao chép rồi đổi weights nhưng giữ fitness. evaluate_population_parallel chỉ chọn cá thể có fitness bằng 0, nên cá thể con thay đổi hình học vẫn có thể bỏ qua FEA và dùng điểm của cha mẹ.
+
+Khi triển khai GA trên FEMM Vernier, mọi thay đổi gene thực tế cần vô hiệu hóa kết quả đánh giá của cá thể con. Cần dùng trạng thái chưa đánh giá riêng, chẳng hạn fitness = None, vì 0 cũng có thể là kết quả hợp lệ. Chỉ tái sử dụng đánh giá khi thiết kế và điều kiện FEA khớp dữ liệu đã tính. Bản CNN ở Release V1 được giữ nguyên để truy vết. Runner 20 mẫu hiện đánh giá trực tiếp từng bộ trọng số nên không đi qua nhánh GA lỗi này.
+
+Bản sửa CNN đã được push trên nhánh fix/cnn-ga-fitness-invalidation, commit 330c2ef. Individual khởi tạo fitness = None, bộ lọc đánh giá kiểm tra is None, và mutate xóa fitness cùng best_adv khi trọng số thực tế thay đổi sau clipping. Cá thể giữ nguyên trọng số tiếp tục dùng kết quả hợp lệ cũ. Kiểm tra hồi quy đã xác nhận trường hợp bỏ crossover rồi mutation được đánh giá lại, fitness hợp lệ bằng 0 không bị đánh giá lại, và mutation không sửa cha mẹ. Thư mục CNN_femm-main cục bộ đã cập nhật bản sửa này.
+
+[Xem bản sửa GA CNN](https://github.com/minhtruong196/CNN_femm/commit/330c2efa110a4e37952b238ffb31e65e1d7ef4f2)
+
 ThreadPoolExecutor giới hạn 10 case đồng thời. Mỗi case tạo một thư mục tạm, 32 model vị trí và một tiến trình FEMM headless chạy lần lượt các model đó. Runner đối chiếu ba OPT chạy lần lượt từng design, mỗi design dùng bốn worker vị trí.
 
 weights.json lưu seed, trọng số và điều kiện làm việc. results.csv lưu chỉ số/case. waveforms.csv lưu đủ 640 điểm khi cả 20 case thành công. PNG là biểu diễn hình học và giá trị tính được. models chứa 20 model ở góc đầu để kiểm tra trực tiếp vật liệu. best_candidate.fem cập nhật theo F cao nhất.
