@@ -1,0 +1,28 @@
+{
+  "design": "VM_6_28",
+  "dxf": "opt.dxf",
+  "min_angle_deg": 30,
+  "smart_mesh": false,
+  "femm_positions": 32,
+  "phase_resistance_ohm": 0.28820468437923874,
+  "common_harmonic_limit": 7,
+  "maxwell": {
+    "average_torque_nm": 11.208726621106859,
+    "sampled_torque_ripple_pct": 4.81865679439119,
+    "pf_common_flux_derivative": 0.5131191845709593
+  },
+  "femm": {
+    "average_torque_nm": 11.3217663973,
+    "sampled_torque_ripple_pct": 5.720453005941301,
+    "pf_common_flux_derivative": 0.5004037161823494
+  },
+  "difference": {
+    "average_torque_nm": 0.11303977619314054,
+    "sampled_torque_ripple_pct": 0.9017962115501108,
+    "pf_common_flux_derivative": -0.01271546838860993
+  },
+  "maxwell_pf_from_native_induced_voltage": 0.5645042974797478,
+  "maxwell_backward_difference_max_error_v": 1.1510792319313623e-12,
+  "femm_mesh_elements_min": 54464,
+  "femm_mesh_elements_max": 60037
+}

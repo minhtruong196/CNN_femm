@@ -1,0 +1,35 @@
+{
+  "solver": "FEMM 5",
+  "smart_mesh": false,
+  "positions_per_design": 32,
+  "limit_pct": 5,
+  "checks": {
+    "VM_6_28": {
+      "status": "pass",
+      "femm5_relative_error_pct": {
+        "average_torque_nm": 0.9469636023985267,
+        "pf_common_flux_derivative": 2.0859168464636544
+      },
+      "min_angle_deg": 30,
+      "femm42_waveform": "data/femm_dxf_test/VM_6_28/femm_waveforms.csv"
+    },
+    "VM_6_29": {
+      "status": "pass",
+      "femm5_relative_error_pct": {
+        "average_torque_nm": 1.5950480763367363,
+        "pf_common_flux_derivative": 1.0793866194248487
+      },
+      "min_angle_deg": 28,
+      "femm42_waveform": "data/femm_dxf_test/femm_waveforms_32.csv"
+    },
+    "VM_6_30": {
+      "status": "pass",
+      "femm5_relative_error_pct": {
+        "average_torque_nm": 3.8538816455663696,
+        "pf_common_flux_derivative": 0.5799613827740303
+      },
+      "min_angle_deg": 30,
+      "femm42_waveform": "data/femm_dxf_test/VM_6_30/femm_waveforms.csv"
+    }
+  }
+}

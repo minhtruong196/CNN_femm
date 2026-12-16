@@ -1,0 +1,50 @@
+# Local engineering inputs and reference implementations
+/Maxwell_archive/
+/Maxwell_archive.zip
+/CNN_femm-main/
+# Keep reference waveforms, comparison results and the current NGNet test.
+/data/*
+!/data/femm_dxf_test/
+!/data/femm5_checks/
+!/data/femm5_ngnet/
+
+# Model, CAD, material and solver output files anywhere in the workspace
+*.aedt
+*.aedt.*
+*.aedtresults/
+*.asol
+*.dxf
+*.step
+*.stp
+*.tab
+*.bh
+*.FEM
+*.fem
+*.ans
+*.node
+*.ele
+*.edge
+*.poly
+*.log
+
+# Small, inspectable FEMM models accompanying the recorded results
+!/data/femm_dxf_test/**/VM_6_*.fem
+!/data/femm5_checks/**/*.fem
+!/data/femm5_ngnet/best_candidate.fem
+!/data/femm5_ngnet/models/candidate_*.fem
+
+# Python and editor-generated files
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.vscode/
+.idea/
+.pytest_cache/
+.ruff_cache/
+.DS_Store
+Thumbs.db
+
+# Local agent configuration
+.agents/
+.codex/

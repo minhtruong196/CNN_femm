@@ -1,0 +1,23 @@
+{
+  "min_angle_deg": 30,
+  "smart_mesh": false,
+  "positions_per_design": 32,
+  "limit_pct": 5,
+  "checks": {
+    "VM_6_28": {
+      "status": "pass",
+      "relative_error_pct": {
+        "average_torque_nm": 1.0084979321404655,
+        "pf_common_flux_derivative": 2.4780730814502427
+      }
+    },
+    "VM_6_30": {
+      "status": "pass",
+      "relative_error_pct": {
+        "average_torque_nm": 3.877675303501334,
+        "pf_common_flux_derivative": 0.6258559993986194
+      }
+    }
+  },
+  "both_designs_pass": true
+}
