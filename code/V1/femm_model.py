@@ -12,7 +12,7 @@ import subprocess
 import time
 from zipfile import ZipFile
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 MAXWELL_ARCHIVE = ROOT / 'Maxwell_archive'
 PHASES = ('Phase_A', 'Phase_B', 'Phase_C')
 

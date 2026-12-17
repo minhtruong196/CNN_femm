@@ -3,6 +3,8 @@
 import argparse
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from contextlib import closing, contextmanager
+from dataclasses import replace
+from hashlib import sha256
 import json
 import math
 import os
@@ -24,6 +26,66 @@ from run_femm_to_test import apply_topology, plot_topology
 
 DEFAULT_WORKERS = 5
 OUTPUT = ROOT / 'data' / 'femm5_ga_v1'
+EXTENSION_GENERATIONS = 10
+
+# Audited OPT export and code revisions with identical model and fitness inputs.
+JSON_INPUT_HASHES = {
+    'femm5_opt.json': ('ffdf420cc31fb22d8ebffc9525f5ac9a06a4b4d51b4bfa0884aa21f732e7adff',
+                       'f2f084cdb246986ac02ef49a8313b79b7d716b32c08c1d0453f745503fccae0c'),
+    'femm_ga_model.py': ('5c2a16cdcd9eb2f5ef6a79318834e80a731ca952af3cd5825d0c71ab25e05c2f',
+                         '1fef801840c0432f00a8e7537ba8f15f1da2f1de04028cb7a06b531e3f172c71'),
+    'run_femm_dxf_check.py': ('83a98338da0e386a0d0897de34ad71f2a14e250a153cc29b8c20c99a1862cd7d',
+                              'f53f3e4ba1979e7edf5b2a5cfd007f2ab416c27a2298e1ce393dd161b9912fde'),
+}
+ARCHIVE_INPUT_HASHES = {
+    'femm_ga_model.py': ('b6a1bcb00aaaafe7649d2642ffe4f8eaee49bc4a22569641bd5843a9acee21fd',
+                         '7d40fc3a9a772d55099205644c2d665409bd2ca84ee8630f47ed8265ecc75c1b',
+                         '4e3ffc4d62243cfc47ae0195ab4fcd1c9bdc49d499914a300cc61e9fd3352d96'),
+    'run_femm_dxf_check.py': ('795e7ad17ac3e72043ae1ed9d77dcb074d6d91ee4f5145a3f8d2e8bd745738e0',
+                              '7e78c1903e1d7baed11de9ba943609f1bc7a325bd7dc844b907c4fa52510e9a9'),
+}
+OPT_ARCHIVE_HASH = 'e7d5d01e432de01dc114845bb5949c48c2d25e138c8874ed27bc091957c5720d'
+
+
+def equivalent_archive_inputs(hashes):
+    if not all(hashes.get(name) in known for name, known in JSON_INPUT_HASHES.items()):
+        return ()
+    shared = {name: digest for name, digest in hashes.items() if name not in JSON_INPUT_HASHES}
+    shared['OPT.aedt'] = OPT_ARCHIVE_HASH
+    return tuple(dict(shared, **{'femm_ga_model.py': model, 'run_femm_dxf_check.py': dxf})
+                 for model in ARCHIVE_INPUT_HASHES['femm_ga_model.py']
+                 for dxf in ARCHIVE_INPUT_HASHES['run_femm_dxf_check.py'])
+
+
+def equivalent_layout_inputs(hashes):
+    # Reconstruct the pre-move source hash by reversing only the root-path edit.
+    source = Path(__file__).with_name('femm_model.py').read_bytes()
+    legacy = source.replace(b'ROOT = Path(__file__).resolve().parents[2]',
+                            b'ROOT = Path(__file__).resolve().parents[1]', 1)
+    return (dict(hashes, **{'femm_model.py': sha256(legacy).hexdigest()}),)
+
+
+def compatible_inputs(hashes):
+    relocated = equivalent_layout_inputs(hashes)
+    return (*relocated, *(candidate for current in (hashes, *relocated)
+                         for candidate in equivalent_archive_inputs(current)))
+
+
+def generation_target(checkpoint, requested, *, extend_checkpoint=False):
+    saved = checkpoint.specification['ga']['generations']
+    if not extend_checkpoint:
+        return saved if requested is None else requested
+
+    latest = checkpoint.latest_generation()
+    if latest is None:
+        raise ValueError('No saved population to extend. Start a run with run_femm_ga.py.')
+    if requested is not None:
+        return requested
+    if saved == GAConfig.generations:
+        if latest[0] != saved or latest[2] is None:
+            raise ValueError('Complete the first 40 generations with run_femm_ga.py before extending.')
+        return saved + EXTENSION_GENERATIONS
+    return saved
 
 
 def worker_count(value=None):
@@ -143,7 +205,7 @@ def optimize(checkpoint, simulation, output, workers):
                     print(f'Progress PNG could not be updated for generation {generation}. {error}', flush=True)
                 print(f"  {summary['solved']}/{len(rows)} solved | Best F={summary['best_fitness']} | "
                       f"{summary['meets_torque_baseline']} meet OPT torque.", flush=True)
-            if generation == config.generations:
+            if generation >= config.generations:
                 break
             ranked = sorted(checkpoint.rows(generation), key=selection_score, reverse=True)
             generation += 1
@@ -181,30 +243,42 @@ def optimize(checkpoint, simulation, output, workers):
     return 0
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+def main(*, extend_checkpoint=False):
+    description = 'Extend a saved GA + NGNet V1 run.' if extend_checkpoint else __doc__
+    parser = argparse.ArgumentParser(description=description)
     parser.add_argument('--workers', help='Use this many parallel FEMM workers without prompting')
     parser.add_argument('--penalty', type=float, default=GAConfig.torque_penalty,
                         help='Torque shortfall penalty coefficient (default 2.0)')
+    parser.add_argument('--generations', type=int, help='Total generation target, including completed generations')
     parser.add_argument('--output', type=Path, default=OUTPUT, help='Run directory with automatic resume')
     options = parser.parse_args()
     if not math.isfinite(options.penalty) or options.penalty < 0:
         parser.error('--penalty must be finite and nonnegative')
-    config = GAConfig(torque_penalty=options.penalty)
-    workers = min(worker_count(options.workers), config.population_size)
+    if options.generations is not None and options.generations < 1:
+        parser.error('--generations must be at least 1')
+    config = GAConfig(torque_penalty=options.penalty, generations=options.generations or GAConfig.generations)
     try:
         output = options.output.resolve()
+        checkpoint_path = output / 'checkpoint.sqlite3'
+        if extend_checkpoint and not checkpoint_path.is_file():
+            raise FileNotFoundError(f'No checkpoint to extend at {checkpoint_path}.')
+        workers = min(worker_count(options.workers), config.population_size)
         baseline = load_baseline()
         simulation = FemmGA(config, baseline)
         specification = simulation.specification()
         output.mkdir(parents=True, exist_ok=True)
-        print(f'{config.population_size} candidates × {config.generations} generations, {DESIGN_VARIABLES} weights, '
-              f'{workers} FEMM workers (1 visible).', flush=True)
-        print(f'OPT: {baseline.torque!r} N·m, PF {baseline.power_factor!r} | Penalty: {config.torque_penalty:g}',
-              flush=True)
-        with lock_output(output), closing(sqlite3.connect(output / 'checkpoint.sqlite3')) as db:
+        with lock_output(output), closing(sqlite3.connect(checkpoint_path)) as db:
             try:
-                return optimize(Checkpoint(db, specification), simulation, output, workers)
+                checkpoint = Checkpoint(db, specification,
+                                        equivalent_inputs=compatible_inputs(specification['input_sha256']))
+                target = generation_target(checkpoint, options.generations, extend_checkpoint=extend_checkpoint)
+                checkpoint.set_generation_target(target)
+                simulation.config = replace(config, generations=target)
+                print(f'{config.population_size} candidates × {target} generations, {DESIGN_VARIABLES} weights, '
+                      f'{workers} FEMM workers (1 visible).', flush=True)
+                print(f'OPT: {baseline.torque!r} N·m, PF {baseline.power_factor!r} | '
+                      f'Penalty: {config.torque_penalty:g}', flush=True)
+                return optimize(checkpoint, simulation, output, workers)
             finally:
                 simulation.retry_deferred_cleanup()
     except KeyboardInterrupt:

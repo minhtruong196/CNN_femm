@@ -185,11 +185,33 @@ Mã và công thức trong tài liệu được đối chiếu trực tiếp v�
 
 | Thành phần | File và hàm |
 | --- | --- |
-| Đọc miền OPT | code/ngnet.py · source_values, Tooth.read_outer, Tooth.read_inner |
-| Trường Gaussian, contour | code/ngnet.py · NGNet.__init__, NGNet.air |
-| Giữ hình ngoài miền | code/run_femm_to_test.py · Domain, prepare_template, apply_topology |
-| Nhãn vật liệu từng vùng | code/run_femm_to_test.py · assign_stator_materials |
-| Import DXF và vật liệu | code/run_femm_dxf_check.py · import_model, case_inputs |
-| Rotor và solver | code/femm_model.py · FemModel.position_models, solve_models |
-| PF và ripple | code/run_femm_dxf_check.py · cycle_metrics, compare_results |
-| Smart Mesh và ba OPT | code/run_femm_opt_checks.py · main |
+| Đọc miền OPT | code/V1/ngnet.py · source_values, Tooth.read_outer, Tooth.read_inner |
+| Trường Gaussian, contour | code/V1/ngnet.py · NGNet.__init__, NGNet.air |
+| Giữ hình ngoài miền | code/V1/run_femm_to_test.py · Domain, prepare_template, apply_topology |
+| Nhãn vật liệu từng vùng | code/V1/run_femm_to_test.py · assign_stator_materials |
+| Import DXF và vật liệu | code/V1/run_femm_dxf_check.py · import_model, case_inputs |
+| Rotor và solver | code/V1/femm_model.py · FemModel.position_models, solve_models |
+| PF và ripple | code/V1/run_femm_dxf_check.py · cycle_metrics, compare_results |
+| Smart Mesh và ba OPT | code/V1/run_femm_opt_checks.py · main |
+
+## 11. Vernier V2 · Stage 1
+
+### Miền thiết kế và biến độc lập
+
+Miền dùng hai dải bán kính của OPT VM_6_28. Mỗi sector có bước 60°, bao gồm trọn hai nửa miệng rãnh tới đường giữa rãnh. NGNet có thể gán khí hoặc thép cho toàn bộ miệng rãnh, kể cả tiết diện kín hoàn toàn. Hai sector chia sẻ biên tại đường giữa rãnh. Vật liệu cùng loại có thể tiếp giáp qua biên. Khí và thép ở hai phía khác loại tạo thành giao diện vật liệu. Kiểm tra Python xác nhận miền vật liệu không lấn vào các mặt cuộn dây từ DXF và các bản sao phủ kín dải thiết kế trong dung sai diện tích 0,002 mm².
+
+Mỗi stator có một NGNet riêng và lặp hình học sáu lần. Miền độc lập không áp đối xứng trái–phải. Số tâm theo chu vi tăng để giữ độ phân giải Gaussian, với bốn hàng theo bán kính và bước lưới trường tối đa 0,35 mm. Stator ngoài dùng 9 × 4 Gaussian và 21 gene PM, tổng 57 biến. Stator trong dùng 10 × 4 Gaussian và 21 gene PM, tổng 61 biến. Toàn máy dùng 118 biến độc lập.
+
+Mỗi PM có bảy gene chuẩn hóa trong [-1, 1], gồm hiện diện, hai tọa độ tâm, chiều rộng, chiều dài, góc hình học và góc từ hóa. Gene hiện diện dương yêu cầu đặt PM. Tâm được ánh xạ vào khoảng khả thi từ đường bao và nửa đường chéo PM. Chiều rộng nằm từ 0,8 mm đến 48% chiều sâu dải. Chiều dài nằm từ 0,8 mm đến 78% chiều sâu dải. Khoảng hở danh nghĩa tới biên và PM khác là 0,2 mm. Khi hai PM quá gần, primitive sau theo thứ tự gene được bỏ và ghi vào thống kê. Hướng từ hóa dùng góc toàn cục đo ngược chiều kim đồng hồ từ +x, tăng 60° mỗi lần lặp cùng với phép quay hình học. PM được định nghĩa trong hệ Cartesian để giữ cạnh thẳng và góc vuông.
+
+### Trình tự xác nhận
+
+1. Stage 1 xuất bốn PNG và `geometry_report.json`. Kiểm tra các miền OPT/V2, khả năng gán khí hoặc thép cho toàn bộ các nửa miệng rãnh, nhãn vùng hình học, biên chung giữa sáu bản sao, PM hình chữ nhật, số lượng 0–3 PM và xử lý va chạm. Nhãn ở bước này là nhãn polygon CAD trong Python. Kiểm tra lưới và gán vật liệu FEMM thuộc Stage 2.
+2. Stage 2 dùng 20 bộ gene từ phân bố đều [-1, 1] với seed 20628, 32 vị trí rotor mỗi bộ và checkpoint riêng. Người dùng chạy `code/V2/run_femm_v2_screening.py` sau khi V1 hoàn tất. Mã dựng chung biên ở giữa rãnh, giữ cung tại các biên tròn và kiểm tra nhãn từng PM trên mặt FEM dựng được. Với Smart Mesh tắt và Min Angle 30°, runner ghi số phần tử lưới nhỏ nhất/lớn nhất, thời gian chạy, worker, giai đoạn lỗi và mã thoát headless nếu có, kể cả mã 5. Đây là số liệu kiểm tra screening. Hội tụ lưới và độ phân giải torque ripple còn cần đánh giá từ kết quả thực tế. Ở 900 rpm và 210 Hz, một chu kỳ điện tương ứng 25,714° cơ khí, bằng hai bước của 28 cực rotor. Mã kiểm tra hình học và hướng từ hóa của rotor sau góc quay này. PM stator đứng yên.
+3. Sau khi duyệt Stage 2, cấu hình đã chốt cho Stage 3 là GA trực tiếp qua FEMM, **120 cá thể × 60 thế hệ**, tương ứng 7.200 lượt đánh giá danh nghĩa. Nếu còn cải thiện, có thể nối đến 80 thế hệ với cùng kích thước quần thể từ checkpoint. Dùng 32 vị trí/cá thể, Min Angle 25°, Smart Mesh tắt và mặc định năm worker với một worker hiển thị. Dùng tournament 3, BLX-α với α = 0,5 và xác suất crossover 0,9, đột biến Gaussian σ = 0,2 với xác suất 1/118 mỗi gene và elitism 2. Fitness giữ công thức V1 với hệ số phạt 2,0, dùng torque và PF từ JSON baseline OPT đã đo với Min Angle 30°. Chỉ kết quả FEMM thành công được cache theo đúng vector gene và đưa vào so sánh. Chọn fitness cao nhất trong lịch sử thỏa T ≥ T_OPT. Người dùng khởi chạy `code/V2/run_femm_ga_v2.py` thủ công.
+
+Thể tích PM trong mô hình 2D lấy diện tích nhân chiều sâu 60 mm. Chỉ số Nm/cm³ dùng tổng PM rotor và hai stator. Báo cáo Stage 1 có mốc OPT tính bằng cùng quy ước. Đối chiếu V1 cần ghi rõ thế hệ vì V1 có thể tiếp tục chạy.
+
+### Hướng nghiên cứu tiếp theo
+
+Khung so sánh gồm A là máy gốc của công ty, B là OPT tối ưu tham số, C là V1 khí–thép, và D là V2 khí–thép–PM. Có thể khảo sát PM hình thang, tròn và ellipse. V3 có thể dùng hai hoặc ba miền răng liên tiếp độc lập để nghiên cứu răng không đều, phân bố vật liệu không đồng nhất, bố trí PM, chu kỳ điện từ và lực từ. Các bước sau gồm tối ưu lượng PM và chi phí chế tạo, đơn giản hóa CAD, đánh giá khả năng chế tạo, phân tích đường từ thông và harmonic khe hở có ích, và kiểm chứng độc lập trong Maxwell.

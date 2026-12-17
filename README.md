@@ -6,6 +6,20 @@ Bản GA + NGNet V1 dùng trực tiếp pipeline FEMM 5 của batch kiểm tra 2
 
 [Chi tiết thuật toán và các điểm cần chuyên gia rà soát](docs/ALGORITHM.md)
 
+## Vernier V2 · Kiểm tra hình học
+
+Các script V1 và thư viện FEMM dùng chung nằm trong `code/V1`. Các script V2 nằm trong `code/V2`.
+
+Mở [run_femm_v2_geometry.py](code/V2/run_femm_v2_geometry.py) và bấm **Run Python File** để xuất bốn ảnh Stage 1 và báo cáo JSON vào `data/femm5_v2_geometry`. Hình học V2 nằm trong [femm_v2_geometry.py](code/V2/femm_v2_geometry.py). Stage 1 chạy qua Python, độc lập với phiên FEMM và checkpoint của V1.
+
+V2 mở rộng hai chóp răng tới đường giữa rãnh, đưa trọn hai nửa miệng rãnh vào miền thiết kế. Vật liệu tại miệng rãnh do các gene quyết định. Số biến và cách lặp sector được ghi trong [tài liệu thuật toán](docs/ALGORITHM.md#11-vernier-v2--stage-1). Stage 2 thực hiện sau khi người dùng yêu cầu. Stage 3 chỉ chạy thủ công sau khi duyệt kết quả Stage 2 và V1 đã hoàn tất.
+
+Khi V1 chạy xong, mở [run_femm_v2_screening.py](code/V2/run_femm_v2_screening.py) rồi bấm **Run Python File** để chạy Stage 2. Nhập số worker hoặc bấm Enter để dùng 5, trong đó một worker mở cửa sổ FEMM. Runner đánh giá 20 mẫu ngẫu nhiên với 32 vị trí rotor mỗi mẫu. Kết quả gồm 20 PNG, `results.csv`, `waveforms.csv`, `weights.json`, `summary.json` và checkpoint riêng trong `data/femm5_v2_screening`. Model FEM ở góc rotor ban đầu nằm trong thư mục con `models`, với số mẫu trùng tên PNG. Mở lại cùng script để tiếp tục các mẫu chưa lưu. Dùng `--export-models-only` để xuất model từ checkpoint mà không khởi động FEMM.
+
+Cấu hình GA V2 là **120 cá thể × 60 thế hệ**, tương ứng 7.200 lượt đánh giá danh nghĩa, với **Min Angle 25°**. Mở [run_femm_ga_v2.py](code/V2/run_femm_ga_v2.py) và bấm **Run Python File** để bắt đầu hoặc tiếp tục checkpoint trong `data/femm5_ga_v2`. Nhấn Enter để dùng 5 worker, trong đó một worker hiển thị. Khi chạy đủ 60 thế hệ, dùng `python code/V2/run_femm_ga_v2.py --generations 80` để nối đến tổng cộng 80 thế hệ nếu cần. Stage 2 dùng seed riêng và chạy độc lập với quần thể GA. Kết quả Stage 2 và mốc OPT đã lưu dùng Min Angle 30°.
+
+GA cập nhật `progress.png`, `results.csv`, `weights.json` và `convergence.csv` sau mỗi thế hệ. Khi kết thúc hoặc dừng bằng Ctrl+C, runner xuất `waveforms.csv` từ checkpoint. Nếu có mẫu đạt torque OPT, `best_candidate.png` và `best_candidate.fem` lưu ứng viên có fitness tốt nhất trong toàn bộ lịch sử thỏa điều kiện đó. File FEM ở góc rotor ban đầu. `summary.json` ghi kết quả so với OPT và V1 hoặc trạng thái chưa có ứng viên đạt ngưỡng torque.
+
 ## Chạy trong VS Code
 
 1. Chọn Python đã cài thư viện trong requirements.txt.
@@ -14,14 +28,15 @@ Bản GA + NGNet V1 dùng trực tiếp pipeline FEMM 5 của batch kiểm tra 2
 
 | Script | Công việc | Thư mục kết quả |
 | --- | --- | --- |
-| [run_femm_ga.py](code/run_femm_ga.py) | Tối ưu GA + NGNet V1 trên OPT, 32 vị trí rotor/cá thể | data/femm5_ga_v1 |
-| [run_femm_to_test.py](code/run_femm_to_test.py) | 20 mẫu NGNet, 32 vị trí rotor/mẫu, tối đa 10 worker | data/femm5_ngnet |
-| [run_femm_opt_checks.py](code/run_femm_opt_checks.py) | Ba OPT với Smart Mesh bật, so với Ansys và FEMM 4.2 đã lưu | data/femm5_checks/smart_on |
-| [run_femm_dxf_check.py](code/run_femm_dxf_check.py) | Riêng opt1.dxf, Smart Mesh tắt, Min Angle 28° | data/femm5_checks/VM_6_29 |
-| [femm_model.py](code/femm_model.py) | Đọc thông số, nhập model, quay rotor, gọi solver và mở preview | |
-| [ngnet.py](code/ngnet.py) | Miền chóp răng và trường Gaussian chuẩn hóa | |
+| [run_femm_ga.py](code/V1/run_femm_ga.py) | Tối ưu GA + NGNet V1 trên OPT, 32 vị trí rotor/cá thể | data/femm5_ga_v1 |
+| [run_femm_ga_extend.py](code/V1/run_femm_ga_extend.py) | Nối lượt đã hoàn thành từ thế hệ 41 đến 50 | data/femm5_ga_v1 |
+| [run_femm_to_test.py](code/V1/run_femm_to_test.py) | 20 mẫu NGNet, 32 vị trí rotor/mẫu, tối đa 10 worker | data/femm5_ngnet |
+| [run_femm_opt_checks.py](code/V1/run_femm_opt_checks.py) | Ba OPT với Smart Mesh bật, so với Ansys và FEMM 4.2 đã lưu | data/femm5_checks/smart_on |
+| [run_femm_dxf_check.py](code/V1/run_femm_dxf_check.py) | Riêng opt1.dxf, Smart Mesh tắt, Min Angle 28° | data/femm5_checks/VM_6_29 |
+| [femm_model.py](code/V1/femm_model.py) | Đọc thông số, nhập model, quay rotor, gọi solver và mở preview | |
+| [ngnet.py](code/V1/ngnet.py) | Miền chóp răng và trường Gaussian chuẩn hóa | |
 
-Để chạy GA, mở `code/run_femm_ga.py` và bấm **Run Python File**. Nhập số worker FEMM đồng thời trong terminal. Enter, dữ liệu không hợp lệ hoặc số nhỏ hơn 1 dùng mặc định 5. Số worker tối đa bằng kích thước quần thể. Một worker trực tiếp giải qua cửa sổ FEMM để theo dõi. Các worker còn lại dùng FEMM headless.
+Để chạy GA, mở `code/V1/run_femm_ga.py` và bấm **Run Python File**. Nhập số worker FEMM đồng thời trong terminal. Enter, dữ liệu không hợp lệ hoặc số nhỏ hơn 1 dùng mặc định 5. Số worker tối đa bằng kích thước quần thể. Một worker trực tiếp giải qua cửa sổ FEMM để theo dõi. Các worker còn lại dùng FEMM headless.
 
 Batch kiểm tra 20 mẫu có một cửa sổ preview cập nhật sau mỗi ca hoàn thành.
 
@@ -30,7 +45,8 @@ Các tùy chọn có thể dùng trong cấu hình Run của VS Code.
 | Tùy chọn | Runner | Tác dụng |
 | --- | --- | --- |
 | `--workers N` | GA V1 | Nhập sẵn số worker, bỏ qua lời nhắc |
-| `--penalty LAMBDA` | GA V1 | Hệ số phạt thiếu torque, mặc định 2,0. Có thể đặt trong `GAConfig` tại `code/ga_optimizer.py` |
+| `--penalty LAMBDA` | GA V1 | Hệ số phạt thiếu torque, mặc định 2,0. Có thể đặt trong `GAConfig` tại `code/V1/ga_optimizer.py` |
+| `--generations N` | GA V1 | Tổng số thế hệ cần đạt, tính cả các thế hệ trong checkpoint. Có thể tăng mốc của lượt đang lưu |
 | `--output PATH` | GA V1 | Thư mục kết quả và checkpoint. Chọn thư mục mới để bắt đầu lượt chạy độc lập |
 | --workers N | Batch 20 mẫu | Số case song song, mặc định 10 |
 | --headless | Batch 20 mẫu | Chạy toàn bộ ở nền |
@@ -54,7 +70,7 @@ Môi trường đã dùng gồm Python 3.13.7, NumPy 2.4.2, SciPy 1.17.0, Shapel
 | data/femm_dxf_test | Waveform Ansys/FEMM 4.2 và mốc OPT cho các script kiểm tra cũ |
 | Maxwell_archive/OPT.aedtresults | Nguồn dự phòng nếu thiếu waveform Ansys đã xuất |
 
-Runner GA V1 chỉ đọc DXF và hai tệp JSON trong `data`. Các giá trị trong `femm5_opt.json` được xuất từ thiết kế OPT đã dùng để kiểm chứng pipeline. Khi đổi từ bản GA đọc AEDT sang bản đọc JSON, dùng thư mục kết quả mới vì checkpoint kiểm tra chữ ký tệp đầu vào.
+Runner GA V1 chỉ đọc DXF và hai tệp JSON trong `data`. Các giá trị trong `femm5_opt.json` được xuất từ thiết kế OPT đã dùng để kiểm chứng pipeline. Runner có thể nối checkpoint từ các bản OPT đọc AEDT đã được xác nhận tương đương, với cùng hình học DXF, bộ giải và cấu hình GA.
 
 ## GA V1 và kết quả
 
@@ -63,6 +79,7 @@ Khởi tạo từng trọng số theo phân bố đều trên [−1, 1], với s
 Mỗi cá thể được chấm `F = 0.5 × (T/T_OPT) + 0.5 × (PF/PF_OPT) − λ × max(0, 1 − T/T_OPT)`. Runner đọc trực tiếp T_OPT = 11.314869182501095 N·m và PF_OPT = 0.5024159450575567 từ JSON. Các cá thể có torque dưới mốc vẫn tham gia chọn lọc theo fitness đã phạt. Sau thế hệ cuối, runner tìm trong toàn bộ lịch sử cá thể có fitness cao nhất trong số những cá thể có T ≥ T_OPT. Nếu không có cá thể đạt mốc, terminal và `summary.json` ghi rõ kết quả.
 
 - `checkpoint.sqlite3` lưu quần thể, trạng thái bộ sinh số ngẫu nhiên và kết quả sau từng ca. Mở lại cùng entry point và cùng thư mục để chạy tiếp các ca chưa lưu. Có thể đổi số worker khi tiếp tục. Nếu đổi cấu hình GA hoặc đầu vào FEMM, dùng thư mục kết quả mới.
+- Để bắt đầu lượt mới, dùng `run_femm_ga.py` với thư mục `--output` chưa có checkpoint. Lượt mới mặc định chạy 40 thế hệ. Để nối lượt đã hoàn thành ở thế hệ 40, mở `run_femm_ga_extend.py` và bấm **Run Python File**. File này dùng checkpoint có sẵn để chạy tiếp đến thế hệ 50, với 60 cá thể mỗi thế hệ. Nếu dừng giữa chừng, chạy lại file nối để tiếp tục đến mốc đã lưu. Để nối xa hơn, truyền `--generations` với tổng số thế hệ mong muốn.
 - `results.csv`, `weights.json` và `convergence.csv` được cập nhật sau mỗi thế hệ và khi dừng bằng Ctrl+C. `waveforms.csv` được xuất khi kết thúc hoặc dừng bằng Ctrl+C. Cột `evaluation` liên kết từng cá thể với waveform của lượt FEMM tương ứng.
 - `progress.png` hiển thị topology có fitness cao nhất của thế hệ vừa hoàn thành, cùng trạng thái so với mốc torque OPT. Runner ghi đè ảnh sau mỗi thế hệ có kết quả giải hợp lệ và dọn ảnh khi hoàn tất. Nếu dừng giữa chừng, ảnh gần nhất vẫn xem được.
 - `best_candidate.png` và `best_candidate.fem` chỉ được xuất cho cá thể cuối cùng đạt mốc. PNG ghi torque trung bình, PF, torque ripple, fitness và số vùng khí/thép theo từng stator. Số vùng được tính theo thành phần polygon của mỗi miền chóp răng độc lập trước khi lặp sáu lần. FEM ở vị trí rotor đầu 6,42°. Các model trung gian và nghiệm solver nằm trong thư mục tạm của từng ca.
@@ -100,7 +117,7 @@ Sai số torque trung bình và PF đều dưới 5% trong ba ca đối chiếu.
 - Giữ dữ liệu nguồn, kết quả hợp lệ, 20 model phục vụ kiểm tra và Maxwell archive ở máy.
 - Xóa bộ thử lỗ khí nhân tạo trong data/femm_to_test/femm5_import, cache Python và batch.log của lần gọi Ansys thất bại.
 - Chuyển ảnh miền thiết kế sang data/femm5_ngnet/opt_design_domains.png.
-- Đưa phần NGNet cần dùng từ archive vào code/ngnet.py, giữ nguyên phép tính trường và contour.
+- Đưa phần NGNet cần dùng từ archive vào code/V1/ngnet.py, giữ nguyên phép tính trường và contour.
 - Kết quả 20 mẫu trước khi sửa thiếu nhãn thép đã được thay bằng lần chạy sau sửa. Sửa vật liệu dựa trên vùng kín thực tế sau cắt. Chi tiết và giới hạn kiểm tra nằm trong tài liệu thuật toán.
 
 ## Phạm vi đưa lên Git

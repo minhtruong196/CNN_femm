@@ -50,9 +50,8 @@ def write_csv(path, fields, rows):
 
 
 class Checkpoint:
-    def __init__(self, db, specification):
+    def __init__(self, db, specification, *, equivalent_inputs=()):
         self.db = db
-        self.specification = specification
         db.execute('PRAGMA foreign_keys = ON')
         db.executescript("""
             CREATE TABLE IF NOT EXISTS run (id INTEGER PRIMARY KEY CHECK(id = 1), specification TEXT);
@@ -74,8 +73,21 @@ class Checkpoint:
         with db:
             db.execute('INSERT OR IGNORE INTO run VALUES (1, ?)', (encode(specification),))
             saved, = db.execute('SELECT specification FROM run WHERE id = 1').fetchone()
-            if json.loads(saved) != specification:
+            saved = json.loads(saved)
+            # Generations sets the run budget. It does not change the GA operators or scores.
+            ga = dict(specification['ga'], generations=saved['ga']['generations'])
+            self.specification = dict(specification, ga=ga)
+            if saved != self.specification and not any(
+                    saved == dict(self.specification, input_sha256=inputs) for inputs in equivalent_inputs):
                 raise ValueError('Checkpoint settings or FEMM inputs have changed. Use a new --output directory.')
+
+    def set_generation_target(self, target):
+        ga = self.specification['ga']
+        if target < ga['generations']:
+            raise ValueError(f"Generation target must be at least the saved target of {ga['generations']}.")
+        self.specification = dict(self.specification, ga=dict(ga, generations=target))
+        with self.db:
+            self.db.execute('UPDATE run SET specification = ? WHERE id = 1', (encode(self.specification),))
 
     def latest_generation(self):
         return self.db.execute(
