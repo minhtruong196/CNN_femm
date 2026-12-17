@@ -8,6 +8,7 @@
 !/data/femm5_checks/
 !/data/femm5_ngnet/
 !/data/femm5_opt.json
+!/data/femm5_op1.json
 
 # Model, CAD, material and solver output files anywhere in the workspace
 *.aedt
@@ -30,6 +31,7 @@
 
 # Validated GA geometry and FEMM models accompanying the recorded results
 !/data/opt.dxf
+!/data/opt1.dxf
 !/data/femm_dxf_test/**/VM_6_*.fem
 !/data/femm5_checks/**/*.fem
 !/data/femm5_ngnet/best_candidate.fem

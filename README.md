@@ -29,6 +29,7 @@ GA cập nhật `progress.png`, `results.csv`, `weights.json` và `convergence.c
 | Script | Công việc | Thư mục kết quả |
 | --- | --- | --- |
 | [run_femm_ga.py](code/V1/run_femm_ga.py) | Tối ưu GA + NGNet V1 trên OPT, 32 vị trí rotor/cá thể | data/femm5_ga_v1 |
+| [run_femm_ga_op1.py](code/V1/run_femm_ga_op1.py) | Tối ưu GA + NGNet V1 trên OP1 (VM_6_29), 60 cá thể × 50 thế hệ, Min Angle 25° | data/femm5_ga_v1_op1 |
 | [run_femm_ga_extend.py](code/V1/run_femm_ga_extend.py) | Nối lượt đã hoàn thành từ thế hệ 41 đến 50 | data/femm5_ga_v1 |
 | [run_femm_to_test.py](code/V1/run_femm_to_test.py) | 20 mẫu NGNet, 32 vị trí rotor/mẫu, tối đa 10 worker | data/femm5_ngnet |
 | [run_femm_opt_checks.py](code/V1/run_femm_opt_checks.py) | Ba OPT với Smart Mesh bật, so với Ansys và FEMM 4.2 đã lưu | data/femm5_checks/smart_on |
@@ -39,6 +40,8 @@ GA cập nhật `progress.png`, `results.csv`, `weights.json` và `convergence.c
 Để chạy GA, mở `code/V1/run_femm_ga.py` và bấm **Run Python File**. Nhập số worker FEMM đồng thời trong terminal. Enter, dữ liệu không hợp lệ hoặc số nhỏ hơn 1 dùng mặc định 5. Số worker tối đa bằng kích thước quần thể. Một worker trực tiếp giải qua cửa sổ FEMM để theo dõi. Các worker còn lại dùng FEMM headless.
 
 Batch kiểm tra 20 mẫu có một cửa sổ preview cập nhật sau mỗi ca hoàn thành.
+
+Runner OP1 dùng [opt1.dxf](data/opt1.dxf) và [femm5_op1.json](data/femm5_op1.json). JSON lưu vật liệu, cuộn dây, miền thiết kế, điều kiện vận hành và baseline FEMM 5 Min Angle 25°. Trên máy khác, clone repo và dùng Python cùng FEMM 5 theo phần môi trường bên dưới. Dùng `--domains-only` để xuất ảnh miền chóp răng và thông số hình học mà không khởi động FEMM.
 
 Các tùy chọn có thể dùng trong cấu hình Run của VS Code.
 
