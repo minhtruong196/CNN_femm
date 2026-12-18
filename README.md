@@ -1,6 +1,6 @@
 # Dual-Airgap Vernier · FEMM 5
 
-Mô phỏng và thử nghiệm topology hai stator của động cơ Vernier bằng FEMM 5 và NGNet. Mẫu làm việc là OPT, design VM_6_28. Miền tối ưu nằm trong chóp răng của hai stator.
+Mô phỏng và thử nghiệm topology hai stator của động cơ Vernier bằng FEMM 5 và NGNet. V1 và V2 ban đầu dùng OPT (VM_6_28). Runner V1 OP1 và V3 dùng OP1 (VM_6_29). Miền tối ưu nằm trong chóp răng của hai stator và phần miệng rãnh mở rộng ở V2, V3.
 
 Bản GA + NGNet V1 dùng trực tiếp pipeline FEMM 5 của batch kiểm tra 20 mẫu. Cấu hình mặc định gồm 60 cá thể, 40 thế hệ và 56 trọng số NGNet, với 32 trọng số cho stator ngoài và 24 cho stator trong.
 
@@ -20,6 +20,43 @@ Cấu hình GA V2 là **120 cá thể × 60 thế hệ**, tương ứng 7.200 l�
 
 GA cập nhật `progress.png`, `results.csv`, `weights.json` và `convergence.csv` sau mỗi thế hệ. Khi kết thúc hoặc dừng bằng Ctrl+C, runner xuất `waveforms.csv` từ checkpoint. Nếu có mẫu đạt torque OPT, `best_candidate.png` và `best_candidate.fem` lưu ứng viên có fitness tốt nhất trong toàn bộ lịch sử thỏa điều kiện đó. File FEM ở góc rotor ban đầu. `summary.json` ghi kết quả so với OPT và V1 hoặc trạng thái chưa có ứng viên đạt ngưỡng torque.
 
+## Vernier V3 · Răng không đều trên OP1 (VM_6_29)
+
+Các script V3 nằm trong `code/V3` và dùng chung pipeline FEMM của V1/V2. V3 dùng `data/opt1.dxf` và `data/femm5_op1.json` đã xác nhận cho OP1. Hai chóp răng liên tiếp trên mỗi stator có NGNet riêng, chỉ gồm khí và thép. Miền mở rộng tới ±30° quanh tâm mỗi răng, phủ hai nửa miệng rãnh đến đường giữa rãnh. Mẫu A-B được lặp ba lần quanh mỗi stator với rotor và PM rotor gốc.
+
+| Miền độc lập | Lưới tâm Gaussian (chu vi × bán kính) | Số trọng số | Chỉ số gene (từ 0) |
+| --- | --- | ---: | --- |
+| Outer A | 11 × 4 | 44 | 0–43 |
+| Outer B | 11 × 4 | 44 | 44–87 |
+| Inner A | 10 × 4 | 40 | 88–127 |
+| Inner B | 10 × 4 | 40 | 128–167 |
+| **Tổng** | | **168** | |
+
+Stator ngoài dùng 11 cột để tăng khả năng điều khiển topology theo chu vi, đặc biệt tại miệng rãnh. Stator trong dùng 10 cột theo độ phân giải miền mở rộng V2. Cả hai giữ bốn hàng theo bán kính. Bước tâm Gaussian theo chu vi xấp xỉ 5,73 mm ở stator ngoài và 3,44 mm ở stator trong. Bốn bộ trọng số được khởi tạo và tối ưu độc lập, cho phép A và B tự do hội tụ về cùng hoặc khác hình học.
+
+Trên mỗi stator, miền A0 có tâm ở 0° và B0 có tâm ở 60°. NGNet chỉ tính trường Gaussian tại A0/B0 với tổng cộng 168 trọng số độc lập. Hình học đã giải mã được quay thành A1/A2 tại 120°/240° và B1/B2 tại 180°/300°. Trong ảnh, chấm tròn là tâm Gaussian A0, hình vuông là tâm Gaussian B0, dấu cộng đỏ là tâm hình học của miền. Các miền viền nét đứt thể hiện hình học sao chép. Các tâm Gaussian ngoài biên một lượng nhỏ thuộc phần mở rộng trường NGNet để cắt contour đến đúng biên ±30°.
+
+Các PNG đã xuất bằng Python trong `data/femm5_v3_op1_geometry`:
+
+- [Hình học OP1 gốc](data/femm5_v3_op1_geometry/original_op1.png)
+- [Hai răng A/B trên mỗi stator và tâm Gaussian thực](data/femm5_v3_op1_geometry/independent_domains.png)
+- [Bốn lưới Gaussian trong tọa độ cục bộ](data/femm5_v3_op1_geometry/ngnet_centers_local.png)
+- [Hai nửa miệng rãnh và đường biên chung](data/femm5_v3_op1_geometry/half_slot_openings.png)
+- [Toàn máy A-B-A-B-A-B](data/femm5_v3_op1_geometry/full_motor_domains.png)
+- [Báo cáo hình học và cấu hình](data/femm5_v3_op1_geometry/geometry_report.json)
+
+Cấu hình GA là **180 cá thể × 80 thế hệ**, tương ứng 14.400 lượt đánh giá danh nghĩa, với seed 628, khởi tạo đều trên [−1, 1], tournament 3, BLX-α (α = 0,5, xác suất 0,9), đột biến Gaussian (σ = 0,2, xác suất 1/168 mỗi gene) và elitism 2. Fitness giữ công thức `F = 0.5 × (T/T_OP1) + 0.5 × (PF/PF_OP1) − 2.0 × max(0, 1 − T/T_OP1)`, với T_OP1 = 7.954478324895285 N·m và PF_OP1 = 0.7538808722192067 lấy trực tiếp từ baseline FEMM 5 của OP1. Điện trở pha là 0.543025028142321 Ω.
+
+FEMM dùng Min Angle 25°, Smart Mesh tắt, dòng điện và cấu hình cuộn dây OP1, toàn bộ 32 vị trí rotor trong một chu kỳ điện. Ở 900 rpm và 210 Hz, chu kỳ cơ khí tương ứng 25,7142857°, bằng hai bước cực rotor và bước lấy mẫu là 0,8035714° cơ khí. Hình học rotor, vị trí PM và hướng từ hóa lặp lại sau chu kỳ này, kể cả khi A và B khác nhau. PF vẫn sử dụng bảy harmonic của pipeline đã xác nhận. Độ hội tụ của ripple với các topology mới chưa được khảo sát.
+
+### Chạy V3 trong VS Code
+
+1. Kiểm tra các PNG ở trên. Để xuất lại hình học, dùng `python code/V3/run_femm_ga_v3_op1.py --domains-only`. Chế độ này chỉ thực hiện hình học Python.
+2. Mở [run_femm_ga_v3_op1.py](code/V3/run_femm_ga_v3_op1.py) và bấm **Run Python File**. Nhấn Enter để dùng năm worker FEMM (một worker hiển thị, các worker còn lại chạy headless), hoặc nhập số worker mong muốn.
+3. Kết quả và checkpoint riêng nằm trong `data/femm5_ga_v3_op1/checkpoint.sqlite3` và các file cùng thư mục. Mở lại runner để tiếp tục checkpoint, kể cả sau Ctrl+C. Để tăng tổng số thế hệ, dùng `python code/V3/run_femm_ga_v3_op1.py --generations 100`. Có thể chỉ định số worker bằng `--workers N`.
+
+V3 chạy trực tiếp GA sau khi duyệt PNG. Runner cập nhật `progress.png`, `results.csv`, `weights.json`, `convergence.csv` sau mỗi thế hệ và xuất `waveforms.csv` khi kết thúc hoặc dừng bằng Ctrl+C. `results.csv` bổ sung tám cột đếm vùng khí/thép riêng cho `outer_A`, `outer_B`, `inner_A`, `inner_B` (số thành phần polygon trong từng miền độc lập trước khi lặp). `summary.json`, `best_candidate.png` và `best_candidate.fem` dùng ứng viên có fitness cao nhất trong lịch sử với T ≥ T_OP1, nếu có. Các file FEM lưu model tại góc rotor ban đầu. Baseline và kết quả V3 được lưu riêng khỏi các chiến dịch V1, V2.
+
 ## Chạy trong VS Code
 
 1. Chọn Python đã cài thư viện trong requirements.txt.
@@ -30,6 +67,7 @@ GA cập nhật `progress.png`, `results.csv`, `weights.json` và `convergence.c
 | --- | --- | --- |
 | [run_femm_ga.py](code/V1/run_femm_ga.py) | Tối ưu GA + NGNet V1 trên OPT, 32 vị trí rotor/cá thể | data/femm5_ga_v1 |
 | [run_femm_ga_op1.py](code/V1/run_femm_ga_op1.py) | Tối ưu GA + NGNet V1 trên OP1 (VM_6_29), 60 cá thể × 50 thế hệ, Min Angle 25° | data/femm5_ga_v1_op1 |
+| [run_femm_ga_v3_op1.py](code/V3/run_femm_ga_v3_op1.py) | Răng không đều OP1, 168 biến, 180 cá thể × 80 thế hệ, Min Angle 25° | data/femm5_ga_v3_op1 |
 | [run_femm_ga_extend.py](code/V1/run_femm_ga_extend.py) | Nối lượt đã hoàn thành từ thế hệ 41 đến 50 | data/femm5_ga_v1 |
 | [run_femm_to_test.py](code/V1/run_femm_to_test.py) | 20 mẫu NGNet, 32 vị trí rotor/mẫu, tối đa 10 worker | data/femm5_ngnet |
 | [run_femm_opt_checks.py](code/V1/run_femm_opt_checks.py) | Ba OPT với Smart Mesh bật, so với Ansys và FEMM 4.2 đã lưu | data/femm5_checks/smart_on |
